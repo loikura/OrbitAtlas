@@ -1,0 +1,13 @@
+name,x,y,width,height
+"eclipse.png",1,1,74,74
+"saturn.png",77,1,108,62
+"neptune.png",77,65,54,54
+"luna.png",133,65,45,45
+"venus.png",1,77,38,38
+"flare.png",41,77,24,34
+"comet.png",1,121,85,32
+"meteor.png",133,112,57,25
+"nova.png",88,121,20,20
+"pluto.png",110,121,18,18
+"signal.png",130,139,40,15
+"star.png",172,139,13,13
