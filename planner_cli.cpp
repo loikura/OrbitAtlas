@@ -1,4 +1,5 @@
 #include "orbitatlas/planner.hpp"
+#include "orbitatlas/repack.hpp"
 #include "vendor/json.hpp"
 #include "vendor/lodepng.h"
 #include <filesystem>
@@ -38,6 +39,26 @@ Json place(const Json& request) {
             {"largest_empty_rectangle",p.largest_empty_rectangle}, {"future_fits",p.future_fits}};
 }
 
+Json rearrange(const Json& req) {
+    auto entries=req.at("items");
+    if (!entries.is_array()) throw std::invalid_argument("items must be an array");
+    std::vector<orbitatlas::ExistingItem> items;
+    for (const auto& e:entries)
+        items.push_back({e.at("id").get<std::string>(),e.at("mask").get<Rows>(),
+                         {integer(e.at("x"),0,63),integer(e.at("y"),0,63)}});
+    auto result=orbitatlas::repack(req.at("fixed").get<Rows>(),items,
+                                   integer(req.value("budget",Json(0)),0,2147483647));
+    auto rect=[](orbitatlas::EmptyRect r)->Json {
+        return {{"x",r.x},{"y",r.y},{"width",r.width},{"height",r.height},{"area",r.area()}};
+    };
+    Json positions=Json::array();
+    for (size_t i=0;i<items.size();++i)
+        positions.push_back({{"id",items[i].id},{"x",result.positions[i].x},{"y",result.positions[i].y}});
+    return {{"status","repacked"},{"optimal",result.optimal},{"examined",result.examined},
+            {"before",rect(result.before)},{"after",rect(result.after)},
+            {"positions",positions},{"board",result.board}};
+}
+
 // Conservatively occupy a cell if any source pixel in it has nonzero alpha.
 Json png_mask(const fs::path& path, int cell) {
     if (fs::file_size(path) > 128ULL*1024*1024) throw std::invalid_argument("PNG too large");
@@ -70,7 +91,13 @@ Json png_mask(const fs::path& path, int cell) {
 int main(int argc, char** argv) {
     try {
         Json result;
-        if (argc == 1) result = place(Json::parse(std::cin));
+        if (argc == 1) {
+            const auto req=Json::parse(std::cin);
+            auto op=req.value("op",std::string("place"));
+            if (op=="repack") result=rearrange(req);
+            else if (op=="place") result=place(req);
+            else throw std::invalid_argument("unknown op");
+        }
         else if (argc == 4 && std::string(argv[1]) == "mask") {
             int cell = integer(Json::parse(argv[3]), 1, 65536);
 #ifdef _WIN32

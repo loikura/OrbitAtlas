@@ -2,7 +2,29 @@
 
 C++17 异形背包布局库与 PNG 图集工具。在背包已有物品的位置固定时，为新物品选择一个落点。你可以给布局多一行的预算，指定下一件可能到来的物品，让算法比较眼前高度和剩余空间的用途。
 
-## 一个可以复现的反例
+## 固定空间重排
+
+`op: "repack"` 允许所有已有物品平移，最大化一个连续、轴对齐的空矩形。下面是一个 6 × 4 的实际运行结果。C 是箱子，L 是弯形物品，R 是短杆。
+
+```text
+重排前    重排后
+.....R    CCL.R.
+L.CC.R    CCLLR.
+LLCC..    ......
+......    ......
+```
+
+两种布局都剩 15 格。最大空矩形从 6 × 1 扩大到 6 × 2；12 格是这个示例的全局最优解。
+
+```powershell
+Get-Content -Raw .\example\repack.json | .\orbit-plan.exe
+```
+
+[完整示例](example/repack.json) 中，`fixed` 给出固定障碍和背包容量，各物品分别提供唯一 ID、掩码和初始 x/y。最大 64 × 64 格，保持物品形状和朝向。返回值含各 ID 的新坐标、最终占用网格及重排前后空矩形的位置、尺寸与面积。C++ 调用方包含 [repack.hpp](include/orbitatlas/repack.hpp)，调用 `orbitatlas::repack(fixed, items, budget)`。
+
+搜索从原始可行布局出发，按占地面积降序回溯。每增加一个物品，剩余最大空矩形只可能缩小，因此可以提前跳过无法改进当前结果的分支。默认 `budget=0` 求精确解，大实例的搜索量可能随物品数呈组合增长。交互场景可用正整数限制尝试落点的次数；耗尽预算会返回已找到的最好布局，`optimal=false` 表示尚未证明全局最优。测试将 180 组小网格与独立穷举求解器对照，并按返回坐标重建布局。
+
+## 单件增量放置
 
 一个 5 × 4 的背包，前两行已有物品。先放 L 形物品，再放 2 × 2 方块。下图中 `#` 是旧物品，`L` 是本轮新增格，`+` 是下一件方块。
 
@@ -23,7 +45,7 @@ C++17 异形背包布局库与 PNG 图集工具。在背包已有物品的位置
 
 ## 从 agent 或脚本调用
 
-Windows x64 可从 [v1.0.0 Release](https://github.com/loikura/OrbitAtlas/releases/tag/v1.0.0) 下载命令行程序。解压后运行：
+Windows x64 可从 [v1.1.0 Release](https://github.com/loikura/OrbitAtlas/releases/tag/v1.1.0) 下载命令行程序。解压后运行：
 
 ```powershell
 Get-Content -Raw .\example\request.json | .\orbit-plan.exe
@@ -43,13 +65,13 @@ Get-Content -Raw .\example\request.json | .\orbit-plan.exe
 
 ## 嵌入 C++ 项目
 
-核心库只有 [planner.hpp](include/orbitatlas/planner.hpp)，依赖 C++17 标准库。可以直接复制该头文件和 MIT 许可，也可以通过 CMake 引入固定版本：
+核心算法仅依赖 C++17 标准库。可以直接复制 include/orbitatlas 目录和 MIT 许可，也可以通过 CMake 引入固定版本：
 
 ```cmake
 include(FetchContent)
 FetchContent_Declare(orbitatlas
     GIT_REPOSITORY https://github.com/loikura/OrbitAtlas.git
-    GIT_TAG v1.0.0)
+    GIT_TAG v1.1.0)
 FetchContent_MakeAvailable(orbitatlas)
 target_link_libraries(your_target PRIVATE OrbitAtlas::planner)
 ```

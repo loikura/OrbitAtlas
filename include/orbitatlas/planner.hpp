@@ -13,6 +13,10 @@ namespace orbitatlas {
 
 using Rows = std::vector<std::string>;
 using Bits = std::uint64_t;
+struct EmptyRect {
+    int x=0, y=0, width=0, height=0;
+    int area() const { return width*height; }
+};
 
 namespace detail {
 struct Grid {
@@ -52,9 +56,9 @@ inline int used_height(const Grid& board) {
 }
 
 // Largest empty rectangle via one monotonic histogram stack per grid row.
-inline int free_rectangle(const Grid& grid, int horizon) {
+inline EmptyRect empty_rectangle(const Grid& grid, int horizon) {
     std::array<int, 65> bars{}, stack{};
-    int best = 0;
+    EmptyRect best;
     for (int y = 0; y < horizon; ++y) {
         int top = 0;
         for (int x = 0; x <= grid.width; ++x) {
@@ -63,12 +67,15 @@ inline int free_rectangle(const Grid& grid, int horizon) {
             while (top && bars[stack[top-1]] > bars[x]) {
                 int h = bars[stack[--top]];
                 int left = top ? stack[top-1] + 1 : 0;
-                best = std::max(best, h * (x-left));
+                if (h*(x-left) > best.area()) best = {left, y+1-h, x-left, h};
             }
             stack[top++] = x;
         }
     }
     return best;
+}
+inline int free_rectangle(const Grid& grid, int horizon) {
+    return empty_rectangle(grid, horizon).area();
 }
 }  // namespace detail
 
